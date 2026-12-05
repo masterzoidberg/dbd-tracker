@@ -81,8 +81,8 @@ export async function characterExportRegression(page, origin) {
       assert.equal(data.progression.bloodwebLevel, 37);
       assert.deepEqual(data.perks, [{ id: 'grim-embrace', name: 'Grim Embrace', tier: 2 }]);
     } else if (format === 'md') {
-      assert.match(output.text, /### Grim Embrace \| Tier 2/);
-      assert.doesNotMatch(output.text, /### Grim Embrace \| Tier 3/);
+      assert.match(output.text, /### Grim Embrace \| Tier 3/);
+      assert.doesNotMatch(output.text, /### Grim Embrace \| Tier 2/);
     } else if (format === 'csv') {
       assert.match(output.text, /"Perks","Grim Embrace","","2","","grim-embrace"/);
     }
@@ -96,7 +96,7 @@ export async function characterExportRegression(page, origin) {
   await page.getByRole('button', { name: 'Copy Summary', exact: true }).click();
   assert.match(await page.locator('html').getAttribute('data-copied-character'), /^# The Artist/);
   const copied = await page.locator('html').getAttribute('data-copied-character');
-  assert.match(copied, /### Grim Embrace \| Tier 2/);
+  assert.match(copied, /### Grim Embrace \| Tier 3/);
   assert.doesNotMatch(copied, /reference|accountRules|Birds of Torment/);
   assert.ok(copied.length < 2000);
   assert.equal(await page.locator('#message').textContent(), 'Character summary copied.');
@@ -146,7 +146,8 @@ export async function characterExportRegression(page, origin) {
     if (name === 'Export Markdown (.md)') {
       assert.match(output.text, /## Items/);
       assert.match(output.text, /## Add-ons/);
-      assert.doesNotMatch(output.text, /## Notes|## Planning|## Perks/);
+      assert.doesNotMatch(output.text, /## Notes|## Planning/);
+      assert.match(output.text, /### Sprint Burst \| Tier 1/);
     }
   }
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
@@ -192,6 +193,8 @@ export async function characterSummaryRegression(page, origin) {
     const copy = await page.locator('html').getAttribute('data-copied-character');
     assert.ok(copy.startsWith('# The Dredge\n\nPrestige: 1\nBloodweb: 33\n'));
     assert.match(copy, /### Hex: Plaything \| Tier 2/);
+    assert.match(copy, /### Dark Devotion \| Tier 3/);
+    assert.match(copy, /### Overcharge \| Tier 3/);
     assert.match(copy, /within 20 metres/);
     assert.match(copy, /90 seconds/);
     assert.match(copy, /### Caffeine Tablets \| Common Add-On\n\nQuantity: 46/);

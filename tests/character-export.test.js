@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-import { freshSave, validateSave } from '../src/model.js';
+import { effectivePerkInventory, freshSave, validateSave } from '../src/model.js';
 import { perks } from '../data/catalog.js';
 import { inventoryEntityById } from '../data/inventory-catalog.js';
-import { characterExportSnapshot, formatCharacterExport, characterExportFilename } from '../src/character-export.js';
+import { characterExportSnapshot, characterSummarySnapshot, formatCharacterExport, characterExportFilename } from '../src/character-export.js';
 import { dredgeExportFixture, characterExportTime as time } from './fixtures/character-export.js';
 
 const formats = ['json', 'md', 'txt', 'csv'];
@@ -73,6 +73,33 @@ test('Survivor items and add-ons stay distinct and unknown positive records surv
     assert.ok(text.includes(survivorAddon.name));
     assert.doesNotMatch(text, /automaticMinimum|effectiveTier|reference|accountRules/);
   }
+});
+
+test('Executioner human summary includes all 92 effective perks and uses their effective tiers', () => {
+  const save = freshSave();
+  const progress = save.characters['the-executioner'];
+  progress.prestige = 1;
+  for (const [id, prestige] of [['the-nurse', 3], ['the-cannibal', 2], ['the-clown', 1]]) {
+    save.characters[id].prestige = prestige;
+  }
+  const derived = perks.filter(perk => ['the-executioner', 'the-nurse', 'the-cannibal', 'the-clown'].includes(perk.sourceCharacterId));
+  assert.equal(derived.length, 12);
+  const recorded = perks.filter(perk => perk.role === 'killer' && !derived.includes(perk)).slice(0, 80);
+  for (const perk of recorded) progress.perks[perk.id] = 1;
+  progress.perks.bamboozle = 2;
+  save.perkOverrides.bamboozle = { shrineTier: 3 };
+  const before = JSON.stringify(save);
+  const summary = characterSummarySnapshot(save, 'the-executioner', effectivePerkInventory(save, 'the-executioner'), time);
+  assert.equal(summary.perks.length, 92);
+  for (const [format, prefix] of [['md', '### '], ['txt', '']]) {
+    const lines = formatCharacterExport(summary, format).split('\n');
+    assert.equal(lines.filter(line => / \| Tier [123]$/.test(line)).length, 92);
+    assert.ok(lines.includes(prefix + "A Nurse's Calling | Tier 3"));
+    assert.ok(lines.includes(prefix + 'Barbecue & Chilli | Tier 2'));
+    assert.ok(lines.includes(prefix + 'Bamboozle | Tier 3'));
+  }
+  assert.equal(characterExportSnapshot(save, 'the-executioner', time).perks.length, 81);
+  assert.equal(JSON.stringify(save), before);
 });
 
 test('large personal inventories export every recorded perk and add-on, not just representative examples', () => {

@@ -1,8 +1,8 @@
 import { characters, characterById, perkById, catalogInfo, perkName } from '../data/catalog.js';
-import { freshSave, globalTier, isAvailable, unlockSource, inventoryTier, roleCharacters, rolePerks, characterStats, perkStats, parseSave, exportSave, setGlobalPerkUnlocked, syncGlobalInventories, completeCharacterSetup, automaticTier, recordedTier, ownedUnlockSource, bloodwebNextTier, bloodwebEligible, setHistoricalPerkTier } from './model.js';
+import { freshSave, globalTier, isAvailable, unlockSource, inventoryTier, effectivePerkInventory, roleCharacters, rolePerks, characterStats, perkStats, parseSave, exportSave, setGlobalPerkUnlocked, syncGlobalInventories, completeCharacterSetup, automaticTier, recordedTier, ownedUnlockSource, bloodwebNextTier, bloodwebEligible, setHistoricalPerkTier } from './model.js';
 import { TrackerStorage } from './storage.js';
 import { createGoogleDrive } from './google-drive.js';
-import { characterExportSnapshot, formatCharacterExport, characterExportFilename, characterExportMime } from './character-export.js';
+import { characterExportSnapshot, characterSummarySnapshot, formatCharacterExport, characterExportFilename, characterExportMime } from './character-export.js';
 import { parseCharacterWorkspaceRoute, characterWorkspaceHref, characterWorkspaceNeighbors } from './character-workspace.js';
 import {inventoryEntities,inventoryEntityById,inventoryCatalogStatus,survivorInventorySource,killerCatalogVersion,killerPowerByCharacterId} from '../data/inventory-catalog.js';
 import {inventoryIconPath,killerPowerIconPath} from './assets.js';
@@ -1592,7 +1592,9 @@ function positionCharacterExport() {
 }
 async function exportCharacter(format) {
   const id = assertCharacterExportReady();
-  const snapshot = characterExportSnapshot(save, id);
+  const snapshot = format === 'json' || format === 'csv'
+    ? characterExportSnapshot(save, id)
+    : characterSummarySnapshot(save, id, effectivePerkInventory(save, id));
   if (format === 'copy') {
     if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable. Download Markdown instead.');
     try { await navigator.clipboard.writeText(formatCharacterExport(snapshot, 'md')); }

@@ -9,6 +9,10 @@ export const characterExportMime = format => {
 const pick = (object, keys) => Object.fromEntries(keys.filter(key => object?.[key] !== undefined && object[key] !== null).map(key => [key, object[key]]));
 const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const byName = (a, b) => compare(a.name, b.name) || compare(a.id, b.id);
+const perkRows = (save, tiers) => Object.entries(tiers).filter(([, tier]) => tier > 0).map(([id, tier]) => {
+  const perk = Object.hasOwn(perkById, id) ? perkById[id] : null;
+  return { id, name: perk ? perkName(save, perk) : id, tier };
+}).sort(byName);
 
 // Project only this character's records. Catalogs supply names, never progress
 // or additional entries. No account unlock/effective-tier calculations belong here.
@@ -17,10 +21,7 @@ export function characterExportSnapshot(save, characterId, exportedAt = new Date
   if (!character || !save.characters?.[characterId]) throw new Error('Unknown character or unavailable recorded progress.');
   if (!Number.isFinite(Date.parse(exportedAt))) throw new Error('Invalid export timestamp.');
   const progress = save.characters[characterId];
-  const perks = Object.entries(progress.perks ?? {}).filter(([, tier]) => tier > 0).map(([id, tier]) => {
-    const perk = Object.hasOwn(perkById, id) ? perkById[id] : null;
-    return { id, name: perk ? perkName(save, perk) : id, tier };
-  }).sort(byName);
+  const perks = perkRows(save, progress.perks ?? {});
   const inventory = {};
   for (const map of character.role === 'survivor' ? ['items', 'addons'] : ['addons']) {
     inventory[map] = Object.entries(progress.inventory?.[map] ?? {}).filter(([, quantity]) => quantity > 0)
@@ -48,6 +49,13 @@ export function characterExportSnapshot(save, characterId, exportedAt = new Date
     ...(typeof progress.notes === 'string' && progress.notes.trim() ? { notes: progress.notes } : {}),
     ...(Object.keys(planning).length ? { planning } : {}),
   };
+}
+
+export function characterSummarySnapshot(save, characterId, effectiveTiers, exportedAt) {
+  const snapshot = characterExportSnapshot(save, characterId, exportedAt);
+  const unresolved = snapshot.perks.filter(({ id }) => !Object.hasOwn(perkById, id));
+  snapshot.perks = [...perkRows(save, effectiveTiers), ...unresolved].sort(byName);
+  return snapshot;
 }
 
 const roleName = role => role === 'killer' ? 'Killer' : 'Survivor';

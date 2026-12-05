@@ -4,8 +4,8 @@ Character exports are informational reports. They are not full-account saves and
 cannot be imported through account restore. Canonical account-save schema v3,
 migrations, catalogs and account calculations are unchanged.
 
-All five export options use one recorded snapshot. JSON preserves these fields,
-in this order; CSV retains its existing rows and columns:
+JSON and CSV use the recorded snapshot described below. JSON preserves these
+fields in this order, and CSV retains its existing rows and columns:
 
 | Field | Contents |
 | --- | --- |
@@ -33,8 +33,10 @@ Killer add-ons, owner. Perk names use the tracker’s current display naming.
 ## Human-readable summaries
 
 Copy Summary and Markdown/TXT downloads begin with only the character name,
-Prestige and Bloodweb level. Each positive personally recorded perk has one
-entry with its name, numeric tier and catalog description. Each positive
+Prestige and Bloodweb level. Each owned perk has one entry with its name,
+effective tier and catalog description. The effective tier is the same one
+shown in the tracker and includes personal records, native tiers, and account
+unlocks such as Prestige and Shrine tiers. Each positive
 recorded item/add-on has one entry with name, rarity, category, quantity and
 catalog effect. Survivor Items and Add-ons have separate sections; Killers
 have Add-ons. Empty sections and empty notes are omitted. Planning, role,
@@ -47,7 +49,7 @@ Ordinary punctuation and decoded catalog ampersands remain readable. Notes
 use a literal fence longer than any backtick run in the note, preserving user
 text safely; TXT preserves literal notes. Copy retains its download fallback.
 
-Tier selection uses the personally recorded tier, never account unlocks. A
+Description values use the effective tier. A
 three-number slash sequence is selected only when all three numeric values
 match the same structured field in `tier_1_values`, `tier_2_values` and
 `tier_3_values`. Fixed numbers and uncorroborated sequences remain unchanged.
@@ -76,7 +78,7 @@ have one row per positive inventory entry, with `Quantity` and `ID`. Populated
 formula-like values receive a leading apostrophe, including after whitespace,
 control characters or a BOM. Quoting alone is not treated as formula protection.
 
-No account rules/unlock sources, availability/effective/automatic tiers, Bloodweb
+No account rules/unlock sources, availability flags, Bloodweb
 calculations, native perk lists, game metadata, Killer Power data, complete
 rarity/compatibility catalogs, authentication data or unrelated records are
 included. JSON/CSV remain record-only; descriptions and rarity labels are
