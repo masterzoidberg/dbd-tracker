@@ -1,6 +1,7 @@
 import { characters, characterById, perkById, catalogInfo, perkName } from '../data/catalog.js';
 import { freshSave, globalTier, isAvailable, unlockSource, inventoryTier, effectivePerkInventory, roleCharacters, rolePerks, characterStats, perkStats, parseSave, exportSave, setGlobalPerkUnlocked, syncGlobalInventories, completeCharacterSetup, automaticTier, recordedTier, ownedUnlockSource, bloodwebNextTier, bloodwebEligible, setHistoricalPerkTier } from './model.js';
 import { TrackerStorage } from './storage.js';
+import { mountAccount } from './account.js';
 import { createGoogleDrive } from './google-drive.js';
 import { characterExportSnapshot, characterSummarySnapshot, formatCharacterExport, characterExportFilename, characterExportMime } from './character-export.js';
 import { parseCharacterWorkspaceRoute, characterWorkspaceHref, characterWorkspaceNeighbors } from './character-workspace.js';
@@ -31,7 +32,11 @@ const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 const roman = ['—', 'I', 'II', 'III'];
 const date = value => value ? new Date(value).toLocaleString() : 'Not updated yet';
 const editor = new EditorGuard(navigator.locks);
-const store = new TrackerStorage({ getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) }, () => editor.assertWriter());
+let cloudAccount = null, applyingCloudSave = false;
+const store = new TrackerStorage({ getItem: key => localStorage.getItem(key), setItem: (key, value) => {
+  localStorage.setItem(key, value);
+  if (key === 'dbdTrackerData' && !applyingCloudSave) cloudAccount?.changed();
+} }, () => editor.assertWriter());
 const drive = createGoogleDrive(typeof __LEDGER_GOOGLE_CONFIG__ === 'undefined' ? {} : __LEDGER_GOOGLE_CONFIG__);
 let driveBusy = false, driveBusyAction = '', driveChoosingFolder = false, drivePreparation = null, driveLoadError = '', lastDriveExport = '', driveDestinationUnavailable = false, drivePanelError = null;
 let importInProgress = false;
@@ -660,7 +665,7 @@ function dataPage() {
   const unknownCharacters = Object.keys(save.characters).filter(id => !characterById[id]);
   const unknownPerks = new Set([...Object.keys(save.perkOverrides), ...Object.values(save.characters).flatMap(c => Object.keys(c.perks))].filter(id => !perkById[id]));
   return pageHeading('YOUR DATA, UNDER YOUR CONTROL', 'Data & backups', 'Take your ledger with you. Keep a copy outside your browser.') + inventoryProvenanceView() +
-    `<section class="panel">${sectionTitle('Account setup')}<button data-action="setup-open">Review account setup</button><button data-action="character-setup-all">Run character setups</button></section><section class="panel">${sectionTitle('Display settings')}${selectControl('halloween-names', 'Halloween perk names', [['generic', 'Renamed generic names'], ['original', 'Original Halloween names']], save.settings.halloweenNames)}${selectControl('hellraiser-names', 'Hellraiser perk names', [['original', 'Original Hellraiser names'], ['generic', 'Renamed generic names']], save.settings.hellraiserNames)}<p class="panel-note">Owned licensed characters use original names. These preferences apply to unowned sources. Search accepts either version.</p></section><section class="panel">${sectionTitle('Current save', '<span class="tag">SCHEMA v3</span>')}${storageBlocked ? '<p class="error">Stored progress is unavailable. Export JSON is disabled. Export the original stored data before recovering through a valid JSON import or readable backup.</p>' : `<div class="data-metrics"><div><span>LAST UPDATED</span><strong>${date(save.updatedAt)}</strong></div><div><span>SURVIVORS / KILLERS</span><strong>${roleCharacters('survivor').length} / ${roleCharacters('killer').length}</strong></div><div><span>PROGRESSION RECORDS</span><strong>${Object.keys(save.characters).length}</strong></div><div><span>RECORDED PERK TIERS</span><strong>${Object.values(save.characters).reduce((n, p) => n + Object.keys(p.perks).length, 0)}</strong></div></div>`}<div class="data-actions"><button class="primary" data-action="export">↓ Export JSON</button><button data-action="import">↑ Import JSON</button>${storageBlocked ? '<button data-action="raw-export">Export original stored data</button>' : ''}</div><p class="panel-note">${storageBlocked ? 'Recovery preserves the exact original stored data separately in this browser before replacement. It does not snapshot the unavailable progress or alter existing backups. Export the original first to keep a copy outside this browser.' : 'Autosaved to this browser. Import replaces progress after confirmation and creates a local backup first. Local snapshots stay in this browser; JSON exports travel with you.'}</p>${unknownCharacters.length || unknownPerks.size ? `<p class="notice">${unknownCharacters.length} unknown characters and ${unknownPerks.size} unknown perks are preserved in exports. They cannot be edited until their definitions are added to the catalog.</p>` : ''}</section>${googleDriveView()}<section class="panel">${sectionTitle('Local backups', `<span class="muted">${backups.length} / 5 snapshots</span>`)}<p class="muted compact">Created before import, reset, restore, or clearing a character’s perks. ${storageBlocked ? 'Recovery preserves original stored data separately and leaves these snapshots unchanged.' : 'Restoring also backs up your current progress.'}</p>${backupError ? `<p class="error">${esc(backupError)}</p>` : backups.length ? backups.map(b => `<div class="backup-row"><span class="backup-icon">↶</span><div><strong>${date(b.createdAt)}</strong><small>${esc(b.reason)}</small></div><button data-action="restore" data-id="${esc(b.id)}">Restore</button><button class="danger-text" data-action="delete-backup" data-id="${esc(b.id)}">Delete</button></div>`).join('') : empty('No snapshots yet. Your first import or reset will create one.')}</section><section class="panel catalog-panel">${sectionTitle('Game catalog', '<span class="tag">JSON CATALOG</span>')}<p>${catalogInfo.detail}</p><p class="muted">The tracker starts with no assumed ownership or progression. The catalog is separate from your save: definitions and compatibility mappings are embedded in <code>dist/app.js</code> at build time; the browser does not fetch catalog JSON. Existing save IDs stay stable. Unknown imported records stay intact.</p><p class="muted">General perks are Bloodweb-available and have no automatic owned tier. Native, Prestige, Legacy, and Shrine tiers provide owned minimums. Licensed aliases share one inventory record. Your display preference does not change progression.</p></section><section class="panel danger-zone">${sectionTitle('Reset progression')}<p>Clear ownership, prestige, Bloodweb levels, favorites, notes, inventories, and Shrine overrides. Catalog definitions stay intact. A backup is created first.</p><button class="danger-button" data-action="reset">Reset all progress</button></section>`;
+    `<section class="panel">${sectionTitle('Account setup')}<button data-action="setup-open">Review account setup</button><button data-action="character-setup-all">Run character setups</button></section><section class="panel">${sectionTitle('Display settings')}${selectControl('halloween-names', 'Halloween perk names', [['generic', 'Renamed generic names'], ['original', 'Original Halloween names']], save.settings.halloweenNames)}${selectControl('hellraiser-names', 'Hellraiser perk names', [['original', 'Original Hellraiser names'], ['generic', 'Renamed generic names']], save.settings.hellraiserNames)}<p class="panel-note">Owned licensed characters use original names. These preferences apply to unowned sources. Search accepts either version.</p></section><section class="panel">${sectionTitle('Current save', '<span class="tag">SCHEMA v3</span>')}${storageBlocked ? '<p class="error">Stored progress is unavailable. Export JSON is disabled. Export the original stored data before recovering through a valid JSON import or readable backup.</p>' : `<div class="data-metrics"><div><span>LAST UPDATED</span><strong>${date(save.updatedAt)}</strong></div><div><span>SURVIVORS / KILLERS</span><strong>${roleCharacters('survivor').length} / ${roleCharacters('killer').length}</strong></div><div><span>PROGRESSION RECORDS</span><strong>${Object.keys(save.characters).length}</strong></div><div><span>RECORDED PERK TIERS</span><strong>${Object.values(save.characters).reduce((n, p) => n + Object.keys(p.perks).length, 0)}</strong></div></div>`}<div class="data-actions"><button class="primary" data-action="export">↓ Export JSON</button><button data-action="import">↑ Import JSON</button>${cloudAccount && initialized && !storageBlocked ? '<button data-action="cloud-backup">Back up now</button>' : ''}${storageBlocked ? '<button data-action="raw-export">Export original stored data</button>' : ''}</div><p class="panel-note">${storageBlocked ? 'Recovery preserves the exact original stored data separately in this browser before replacement. It does not snapshot the unavailable progress or alter existing backups. Export the original first to keep a copy outside this browser.' : 'Autosaved to this browser. Import replaces progress after confirmation and creates a local backup first. Local snapshots stay in this browser; JSON exports travel with you.'}</p>${unknownCharacters.length || unknownPerks.size ? `<p class="notice">${unknownCharacters.length} unknown characters and ${unknownPerks.size} unknown perks are preserved in exports. They cannot be edited until their definitions are added to the catalog.</p>` : ''}</section>${googleDriveView()}<section class="panel">${sectionTitle('Local backups', `<span class="muted">${backups.length} / 5 snapshots</span>`)}<p class="muted compact">Created before import, reset, restore, or clearing a character’s perks. ${storageBlocked ? 'Recovery preserves original stored data separately and leaves these snapshots unchanged.' : 'Restoring also backs up your current progress.'}</p>${backupError ? `<p class="error">${esc(backupError)}</p>` : backups.length ? backups.map(b => `<div class="backup-row"><span class="backup-icon">↶</span><div><strong>${date(b.createdAt)}</strong><small>${esc(b.reason)}</small></div><button data-action="restore" data-id="${esc(b.id)}">Restore</button><button class="danger-text" data-action="delete-backup" data-id="${esc(b.id)}">Delete</button></div>`).join('') : empty('No snapshots yet. Your first import or reset will create one.')}</section><section class="panel catalog-panel">${sectionTitle('Game catalog', '<span class="tag">JSON CATALOG</span>')}<p>${catalogInfo.detail}</p><p class="muted">The tracker starts with no assumed ownership or progression. The catalog is separate from your save: definitions and compatibility mappings are embedded in <code>dist/app.js</code> at build time; the browser does not fetch catalog JSON. Existing save IDs stay stable. Unknown imported records stay intact.</p><p class="muted">General perks are Bloodweb-available and have no automatic owned tier. Native, Prestige, Legacy, and Shrine tiers provide owned minimums. Licensed aliases share one inventory record. Your display preference does not change progression.</p></section><section class="panel danger-zone">${sectionTitle('Reset progression')}<p>Clear ownership, prestige, Bloodweb levels, favorites, notes, inventories, and Shrine overrides. Catalog definitions stay intact. A backup is created first.</p><button class="danger-button" data-action="reset">Reset all progress</button></section>`;
 }
 
 function preserveRender(element, html) {
@@ -2311,6 +2316,7 @@ async function handleClick(event) {
   if (action === 'killer-power-details') return openKillerPowerDetail(character,button);
   if (action === 'killer-addon-details') return openKillerAddonDetail(id,button);
   if (action === 'export') return exportFile();
+  if (action === 'cloud-backup' && !storageBlocked) return cloudAccount?.backUp(button);
   if (action === 'raw-export') return download(store.original(), 'dbd-tracker-original-data.txt', 'text/plain;charset=utf-8');
   if (action === 'drive-copy-diagnostic') return copyDriveDiagnostic(button);
   if (action?.startsWith('drive-')) return driveAction(action, button.dataset.id || '');
@@ -2761,5 +2767,32 @@ window.addEventListener('scroll', positionFilters, true);
 window.addEventListener('resize', positionCharacterInventoryQuickPicker);
 window.addEventListener('scroll', positionCharacterInventoryQuickPicker, true);
 render();
-void enableEditing();
+void enableEditing().then(() => {
+  if (typeof __LEDGER_ACCOUNT_ENABLED__ !== 'undefined' && __LEDGER_ACCOUNT_ENABLED__) {
+    cloudAccount = mountAccount({ document, storage: localStorage,
+      assertWriter: () => store.assertWriter(),
+      getSave: () => {
+        store.assertWriter();
+        if (storageBlocked) throw Error('Recover local data in Data & backups before connecting cloud saves.');
+        return structuredClone(save);
+      },
+      replaceSave: incoming => {
+        store.assertWriter();
+        const pendingQuantity = session => session && (Object.values(session.pending).some(Boolean) || Object.values(session.errors).some(Boolean));
+        if (hasDirtyWorkspaceDraft() || characterInventorySession.failedSelection || pendingQuantity(stockSession) || pendingQuantity(killerSession) || importInProgress) {
+          throw Error('Finish or cancel your current edit, then refresh the cloud save.');
+        }
+        applyingCloudSave = true;
+        try {
+          save = store.replace(save, incoming, 'Before loading cloud save');
+          clearContinue(localStorage);
+          $('#detail').close(); modal = null; characterSetup = null; setupQueue = null; setupOpen = false;
+          characterTaskSession = null; stockSession = null; killerSession = null;
+          render();
+        } finally { applyingCloudSave = false; }
+      },
+    });
+    if (route() === 'data') render();
+  }
+});
 
