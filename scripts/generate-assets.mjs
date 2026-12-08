@@ -18,6 +18,10 @@ export function assertPerkAssetPath(path) {
   if (typeof path !== 'string' || !/^images\/(survivor|killer)-perks\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.png$/.test(path)) throw new Error(`Invalid perk asset path: ${path}`);
   return path;
 }
+export function assertPerkTierBackgroundAssetPath(path) {
+  if (typeof path !== 'string' || !/^images\/tier-perk-0[1-3]\.png$/.test(path)) throw new Error(`Invalid perk tier background path: ${path}`);
+  return path;
+}
 export function pngDimensions(bytes, path) {
   if (bytes.length < 33 || !bytes.subarray(0, 8).equals(pngSignature) || bytes.readUInt32BE(8) !== 13 || bytes.toString('ascii', 12, 16) !== 'IHDR') throw new Error(`Unsupported PNG header: ${path}`);
   const width = bytes.readUInt32BE(16), height = bytes.readUInt32BE(20);
@@ -157,8 +161,9 @@ export async function generateCollectionPortraitManifest(root = PROJECT_ROOT) {
   return { collectionPortraits };
 }
 export async function generateAssetManifest(root = PROJECT_ROOT) {
-  const [perks, portraits, collectionPortraits] = await Promise.all([
+  const [perks, portraits, collectionPortraits, perkTierBackgrounds] = await Promise.all([
     generatePerkManifest(root), generatePortraitManifest(root), generateCollectionPortraitManifest(root),
+    generatePerkTierBackgroundManifest(root),
   ]);
   const inventory={};
   for(const entity of [...inventoryEntities,...Object.values(inventoryEntityById).filter(entity=>entity.kind==='killer-addon')]) {
@@ -215,7 +220,20 @@ export async function generateAssetManifest(root = PROJECT_ROOT) {
       if(component.imagePath) killerPowerComponents[component.imagePath]=await powerAsset(component.imagePath);
     }
   }
-  return { ...perks, ...portraits, ...collectionPortraits, inventory, killerPowers, killerPowerComponents };
+  return { ...perks, ...portraits, ...collectionPortraits, perkTierBackgrounds, inventory, killerPowers, killerPowerComponents };
+}
+export async function generatePerkTierBackgroundManifest(root = PROJECT_ROOT) {
+  root = resolve(root);
+  const backgrounds = {};
+  for (const tier of ['01', '02', '03']) {
+    const path = assertPerkTierBackgroundAssetPath(`images/tier-perk-${tier}.png`);
+    const absolutePath = resolve(root, path);
+    const info = await lstat(absolutePath).catch(error => { if (error.code !== 'ENOENT') throw error; });
+    if (!info?.isFile() || info.isSymbolicLink()) throw new Error(`Perk tier background is missing or invalid: ${path}`);
+    const bytes = await readFile(absolutePath);
+    backgrounds[tier] = { path, ...pngDimensions(bytes, path), sha256: createHash('sha256').update(bytes).digest('hex') };
+  }
+  return backgrounds;
 }
 export function assertInventoryAssetPath(path) {
   const survivor=typeof path==='string'&&/^images\/survivor-items-addons\/[a-z0-9]+(?:-[a-z0-9]+)*\/(items|addons)\/[a-z0-9]+(?:-[a-z0-9]+)*\.png$/.test(path);

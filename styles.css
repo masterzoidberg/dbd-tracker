@@ -20,9 +20,9 @@
   --perk-tier-3-border:#cfb0f1;
   --character-inventory-diamond-frame:#050608;
   --character-inventory-field-none:linear-gradient(180deg,#3b3f43 0%,#25282c 46%,#111416 100%);
-  --character-inventory-field-1:linear-gradient(180deg,#3e8630 0%,#18581b 46%,#083d0f 100%);
-  --character-inventory-field-2:linear-gradient(180deg,#335682 0%,#152842 46%,#121a28 100%);
-  --character-inventory-field-3:linear-gradient(180deg,#6b337d 0%,#3a1947 46%,#341640 100%);
+  --character-inventory-field-1:url("images/tier-perk-01.png");
+  --character-inventory-field-2:url("images/tier-perk-02.png");
+  --character-inventory-field-3:url("images/tier-perk-03.png");
   --sidebar:220px;
   font-family:Inter,"Segoe UI",Arial,sans-serif;
   font-size:14px
@@ -2139,12 +2139,15 @@ footer span {
   background:var(--character-inventory-diamond-frame);
 }
 .perk-card-art .perk-art::after {
-  inset:clamp(6px,7%,10px);
+  inset:0;
   z-index:1;
   background:
     radial-gradient(ellipse at 50% 44%,transparent 54%,rgb(0 0 0 / 28%) 100%),
     radial-gradient(ellipse at 42% 22%,rgb(255 255 255 / 11%) 0%,rgb(255 255 255 / 0%) 53%),
     var(--character-inventory-field);
+  background-position:center,center,center;
+  background-size:100% 100%,100% 100%,100% 100%;
+  background-repeat:no-repeat;
 }
 .perk-card.perk-tier-none { --character-inventory-field:var(--character-inventory-field-none); }
 .perk-card.perk-tier-1 { --character-inventory-field:var(--character-inventory-field-1); }

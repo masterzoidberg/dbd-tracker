@@ -3560,6 +3560,26 @@
       "sha256": "a44fcb0d061afb52d311fb47ebb4797fbe62f0d1cfd9d454d7d7b98c53c9f0b1"
     }
   },
+  "perkTierBackgrounds": {
+    "01": {
+      "path": "images/tier-perk-01.png",
+      "width": 256,
+      "height": 256,
+      "sha256": "f6c6a4f3a2e882cfe83f9c4723141416457f460bec29704623352cea4cdeb649"
+    },
+    "02": {
+      "path": "images/tier-perk-02.png",
+      "width": 256,
+      "height": 256,
+      "sha256": "94bd7dd92f83cc7d4c630ad8e233f72e642f3dd4cdd8fe6d8320b702f843f556"
+    },
+    "03": {
+      "path": "images/tier-perk-03.png",
+      "width": 256,
+      "height": 256,
+      "sha256": "ba27e266649ac631e9bfcccab5892e00c07f8be2d403cf0bf6b6dffd25d7c60c"
+    }
+  },
   "inventory": {
     "survivor-item-key-broken-key": {
       "path": "images/survivor-items-addons/key/items/broken-key.png",
