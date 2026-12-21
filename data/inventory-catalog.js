@@ -48,7 +48,7 @@ export function adaptInventoryCatalog(source,role) {
       check(!seen.has(row.sourceId)&&!ids.has(id),'Duplicate inventory identity.');
       check(typeof row.name==='string'&&row.name&&typeof row.effect==='string'&&row.effect&&provenance(row.provenance),'Missing entity metadata/provenance.');
       seen.add(row.sourceId);ids.add(id);
-      entities.push({...structuredClone(row),id,kind,role,map,characterId:null,order:entities.length,
+      entities.push({...structuredClone(row),id,kind,role,map,characterId:null,order:entities.length,rarity:row.gameRarity??row.rarity,
         compatibleItemIds:[],imagePath:row.imagePath??null,description:row.description??null});
     }
   }

@@ -39,7 +39,18 @@ export function assertCollectionPortraitAssetPath(path) {
 }
 export function portraitDimensions(bytes, path) {
   if (bytes.subarray(0, 8).equals(pngSignature)) return { ...pngDimensions(bytes, path), format: 'png' };
-  // Supplied WebP portraits use a static VP8X container. Other encodings fail clearly.
+  if (bytes.length >= 25 && bytes.toString('ascii', 0, 4) === 'RIFF'
+    && bytes.toString('ascii', 8, 12) === 'WEBP' && bytes.readUInt32LE(4) + 8 === bytes.length
+    && bytes.toString('ascii', 12, 16) === 'VP8L') {
+    const chunkSize = bytes.readUInt32LE(16);
+    if (chunkSize < 5 || 20 + chunkSize + (chunkSize & 1) !== bytes.length || bytes[20] !== 0x2f) throw new Error(`Invalid lossless WebP header: ${path}`);
+    return {
+      width: 1 + ((bytes[22] & 0x3f) << 8) + bytes[21],
+      height: 1 + ((bytes[24] & 0x0f) << 10) + (bytes[23] << 2) + ((bytes[22] & 0xc0) >> 6),
+      format: 'webp',
+    };
+  }
+  // Supplied WebP assets use a static VP8X or VP8L container. Other encodings fail clearly.
   if (bytes.length < 30 || bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'WEBP' || bytes.readUInt32LE(4) + 8 !== bytes.length || bytes.toString('ascii', 12, 16) !== 'VP8X' || bytes.readUInt32LE(16) !== 10 || (bytes[20] & 0xc3) || bytes.subarray(21, 24).some(value => value !== 0)) throw new Error(`Unsupported portrait PNG/WebP header: ${path}`);
   let image = false;
   for (let offset = 30; offset < bytes.length;) {
@@ -52,6 +63,10 @@ export function portraitDimensions(bytes, path) {
   }
   if (!image) throw new Error(`Missing WebP image: ${path}`);
   return { width: bytes.readUIntLE(24, 3) + 1, height: bytes.readUIntLE(27, 3) + 1, format: 'webp' };
+}
+function imageDimensions(bytes, path) {
+  const dimensions = bytes.subarray(0, 8).equals(pngSignature) ? pngDimensions(bytes, path) : portraitDimensions(bytes, path);
+  return { width: dimensions.width, height: dimensions.height };
 }
 async function entries(path) {
   const info = await lstat(path).catch(error => { if (error.code !== 'ENOENT') throw error; });
@@ -189,7 +204,7 @@ export async function generateAssetManifest(root = PROJECT_ROOT) {
     const bytes=await readFile(resolve(root,path)), sha256=createHash('sha256').update(bytes).digest('hex');
     if(isKiller) {
       if(!['EXACT','REVIEW'].includes(entity.artworkConfidence))throw Error(`Killer artwork confidence is invalid: ${entity.id}`);
-      inventory[entity.id]={path,...pngDimensions(bytes,path),sha256};
+      inventory[entity.id]={path,...imageDimensions(bytes,path),sha256};
       continue;
     }
     if(sha256!==entity.imageSha256)continue;
@@ -209,7 +224,7 @@ export async function generateAssetManifest(root = PROJECT_ROOT) {
       if(index===parts.length-1?!info.isFile():!info.isDirectory())throw Error(`Killer Power artwork path has an invalid component: ${path}`);
     }
     const bytes=await readFile(resolve(root,path));
-    return {path,...pngDimensions(bytes,path),sha256:createHash('sha256').update(bytes).digest('hex')};
+    return {path,...imageDimensions(bytes,path),sha256:createHash('sha256').update(bytes).digest('hex')};
   }
   for(const [characterId,power] of Object.entries(killerPowerByCharacterId)) {
     const path=power.artwork.path;
@@ -237,7 +252,7 @@ export async function generatePerkTierBackgroundManifest(root = PROJECT_ROOT) {
 }
 export function assertInventoryAssetPath(path) {
   const survivor=typeof path==='string'&&/^images\/survivor-items-addons\/[a-z0-9]+(?:-[a-z0-9]+)*\/(items|addons)\/[a-z0-9]+(?:-[a-z0-9]+)*\.png$/.test(path);
-  const killer=typeof path==='string'&&path.startsWith('images/Powers and Add-ons/')&&path.endsWith('.png')
+  const killer=typeof path==='string'&&path.startsWith('images/Powers and Add-ons/')&&/\.(?:png|webp)$/i.test(path)
     &&!path.includes('\\')&&path.split('/').every(part=>part&&part!=='.'&&part!=='..');
   if(!survivor&&!killer)
     throw Error('Invalid inventory asset path.');

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { characters, characterById } from '../data/catalog.js';
 
 const PROJECT_ROOT = resolve(import.meta.dirname, '..');
-const rarityCounts = { Common: 4, Uncommon: 5, Rare: 5, 'Very Rare': 4, 'Ultra Rare': 2 };
+const rarityCounts = { Common: 4, Uncommon: 5, Rare: 5, 'Very Rare': 4, 'Ultra Rare': 2, Visceral: 2 };
 const detailFields = {
   components: ['name', 'type', 'description', 'imagePath'],
   mechanics: ['name', 'value', 'unit', 'conditions', 'description'],
@@ -83,10 +83,15 @@ export function projectKillerRuntimeCatalog(source) {
       check(Object.hasOwn(rarityCounts, addon.rarity), 'Invalid Add-on rarity.');
       counts[addon.rarity]++;
       ids.add(addon.id); researchIds.add(addon.researchId);
-      return { id: addon.id, characterId: addon.characterId, name: addon.name, order, rarity: addon.rarity,
-        effect: addon.effect, artwork: projectArtwork(addon.artwork, true) };
+      const artwork = projectArtwork(addon.artwork, true);
+      if (artwork.path) artwork.path = artwork.path.replace('/With Backgrounds/', '/').replace('/With Background/', '/');
+      const rarity = addon.rarity === 'Ultra Rare' ? 'Visceral' : addon.rarity;
+      return { id: addon.id, characterId: addon.characterId, name: addon.name, order, rarity,
+        effect: addon.effect, artwork };
     });
-    check(Object.entries(rarityCounts).every(([rarity, count]) => counts[rarity] === count), 'Invalid Add-on rarity counts.');
+    const standardRarities = Object.entries(rarityCounts).filter(function(entry) { return entry[0] !== 'Ultra Rare' && entry[0] !== 'Visceral'; });
+    const highestRarityValid = counts['Ultra Rare'] === 2 && counts.Visceral === 0 || counts['Ultra Rare'] === 0 && counts.Visceral === 2;
+    check(standardRarities.every(function(entry) { return counts[entry[0]] === entry[1]; }) && highestRarityValid, 'Invalid Add-on rarity counts.');
     return { characterId: killer.characterId, power: projectPower(killer.power), addons };
   });
   return { dataset: source.dataset, gameVersion: source.gameVersion, killers };

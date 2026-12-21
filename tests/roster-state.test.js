@@ -49,6 +49,8 @@ test('search, filter and sort changes reset a role page while unchanged input do
   assert.equal(roster.update('survivor', { status: 'owned' }).page, 0);
   roster.update('survivor', { page: 2 });
   assert.equal(roster.update('survivor', { sort: 'prestige-desc' }).page, 0);
+  roster.update('survivor', { page: 2 });
+  assert.equal(roster.update('survivor', { initial: 'M' }).page, 0);
 });
 
 test('role pages remain independent and paging never changes portable account data', () => {
@@ -56,11 +58,11 @@ test('role pages remain independent and paging never changes portable account da
   roster.update('survivor', { page: 4, search: 'Meg' });
   roster.update('killer', { page: 6, search: 'Trapper' });
   assert.deepEqual(roster.read('survivor'), {
-    search: 'Meg', status: 'all', prestige: 'all', favorite: false, sort: 'name', page: 4,
+    search: 'Meg', status: 'all', prestige: 'all', favorite: false, sort: 'name', initial: 'all', page: 4,
     originCharacterId: null, scrollY: 0,
   });
   assert.deepEqual(roster.read('killer'), {
-    search: 'Trapper', status: 'all', prestige: 'all', favorite: false, sort: 'name', page: 6,
+    search: 'Trapper', status: 'all', prestige: 'all', favorite: false, sort: 'name', initial: 'all', page: 6,
     originCharacterId: null, scrollY: 0,
   });
 

@@ -197,13 +197,15 @@ function characterArtwork(character, size = 64) {
 }
 function workspaceCharacterArtwork(character, size = 80) {
   if (character.role === 'survivor') return characterArtwork(character, size);
-  const path = collectionPortraitPath(character.id, assetManifest);
+  const path = collectionPortraitPath(character.id, assetManifest) || characterPortraitPath(character.id, assetManifest);
   return `<span class="character-portrait portrait-large workspace-lore-portrait${path ? ' has-art' : ''}" aria-hidden="true"><span class="workspace-lore-fallback">${esc(character.name)}</span>${path ? `<img data-character-portrait="${character.id}" src="${esc(path)}" alt="" width="${size}" height="${size}" loading="lazy" decoding="async">` : ''}</span>`;
 }
 function collectionArtwork(character) {
-  const path = collectionPortraitPath(character.id, assetManifest);
+  const fallbackPath = characterPortraitPath(character.id, assetManifest);
+  const path = collectionPortraitPath(character.id, assetManifest) || fallbackPath;
+  const fallbackAttribute = path && fallbackPath && path !== fallbackPath ? ` data-fallback-src="${esc(fallbackPath)}"` : '';
   return path
-    ? `<img data-collection-hero-art src="${esc(path)}" alt="" aria-hidden="true" loading="lazy" decoding="async">`
+    ? `<img data-collection-hero-art${fallbackAttribute} src="${esc(path)}" alt="" aria-hidden="true" loading="lazy" decoding="async">`
     : '<span class="collection-art-fallback" aria-hidden="true">Portrait unavailable</span>';
 }
 function tierButton(characterId, perk, idPrefix = '') {
@@ -215,8 +217,9 @@ function pageHeading(eyebrow, title, subtitle, right = '') {
   return `<div class="page-heading"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p>${subtitle}</p></div>${right}</div>`;
 }
 function sectionTitle(title, right = '') { return `<div class="section-title"><h2>${title}</h2>${right}</div>`; }
-function inventoryRaritySlug(rarity) { return String(rarity).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
-function inventoryRarityBadge(entity) { const slug=inventoryRaritySlug(entity.rarity); return '<span class="inventory-rarity-badge inventory-rarity-'+slug+'" data-rarity="'+esc(entity.rarity)+'">'+esc(entity.rarity)+'</span>'; }
+function inventoryRarityLabel(rarity) { return rarity === 'Ultra Rare' ? 'Visceral' : rarity; }
+function inventoryRaritySlug(rarity) { return String(inventoryRarityLabel(rarity)).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+function inventoryRarityBadge(entity) { const rarity=inventoryRarityLabel(entity.rarity), slug=inventoryRaritySlug(rarity); return '<span class="inventory-rarity-badge inventory-rarity-'+slug+'" data-rarity="'+esc(rarity)+'">'+esc(rarity)+'</span>'; }
 function inventoryFamily(entity) { return survivorInventorySource.itemFamilies.find(family=>family.id===entity.familyId) || {id:entity.familyId,displayName:entity.familyId}; }
 function empty(text = 'No matches. Try a different search or filter.') { return `<div class="empty">${text}</div>`; }
 function searchInput(placeholder) { return `<label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="${placeholder}" aria-label="${placeholder}" value="${esc(filters.search)}"><kbd>/</kbd></label>`; }
@@ -352,6 +355,10 @@ function characterCollectionCard(c) {
   const powerIdentity = survivor ? '' : `<div class="killer-power-identity" data-killer-power>${powerArtwork ? `<img data-killer-power-art src="${esc(artworkUrl(powerArtwork))}" alt="" aria-hidden="true" loading="lazy" decoding="async">` : ''}<div><span>Power</span><strong data-power-name>${esc(power.powerName)}</strong></div></div>`;
   return `<article class="character-card character-collection-card ${c.role}-collection-card${progress.owned ? '' : ' locked-card'}" data-character-id="${c.id}"><a class="collection-card-link" data-open-workspace data-id="${c.id}" href="${workspace}" aria-label="View ${esc(c.name)} workspace"><div class="character-card-hero" aria-hidden="true">${collectionArtwork(c)}</div><div class="character-card-content"><div class="character-card-top"><h2 class="character-name">${esc(c.name)}</h2></div><div class="ownership ${progress.owned ? 'is-owned' : ''}" data-ownership-status><span class="ownership-dot" aria-hidden="true"></span><span>${progress.owned ? 'Owned' : 'Locked'}</span></div><div class="character-progress"><span class="prestige large" aria-label="Prestige ${progress.prestige}">P${progress.prestige}</span><div class="collection-bloodweb"><div><span>Bloodweb</span><strong data-bloodweb-value aria-label="Bloodweb level ${progress.bloodwebLevel} of 50">${progress.bloodwebLevel} <small>/ 50</small></strong></div><span class="collection-bloodweb-track" aria-hidden="true"><span style="width:${progress.bloodwebLevel / 50 * 100}%"></span></span></div></div>${powerIdentity}${nativeSection}<span class="manage-button collection-workspace-action">View character <span aria-hidden="true">→</span></span></div></a><button class="favorite-button ${progress.favorite ? 'is-favorite' : ''}" data-action="favorite" data-id="${c.id}" aria-pressed="${progress.favorite}" aria-label="Favorite ${esc(c.name)}">${progress.favorite ? '★' : '☆'}</button></article>`;
 }
+function collectionBrowseLetter(character) {
+  const name = character.role === 'killer' ? character.name.replace(/^The\s+/i, '') : character.name;
+  return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z]/i)?.[0].toUpperCase() || '#';
+}
 function characterMatches(c, status = filters.status) {
   const p = save.characters[c.id];
   const search = filters.search.trim().toLowerCase();
@@ -362,7 +369,20 @@ function characterMatches(c, status = filters.status) {
 function collection(role) {
   const rosterState = collectionState.update(role, { ...filters });
   const list = roleCharacters(role);
-  const visible = list.filter(c => characterMatches(c));
+  const matching = list.filter(c => characterMatches(c));
+  const initialCounts = new Map();
+  for (const character of matching) {
+    const letter = collectionBrowseLetter(character);
+    initialCounts.set(letter, (initialCounts.get(letter) || 0) + 1);
+  }
+  const { initial } = rosterState;
+  if (initial !== 'all' && !initialCounts.has(initial)) initialCounts.set(initial, 0);
+  const initials = [['all', matching.length], ...[...initialCounts].sort(([a], [b]) => a.localeCompare(b))];
+  const letters = initials.map(([letter, count]) =>
+    `<button type="button" data-action="collection-initial" data-initial="${letter}" aria-pressed="${letter === initial}">${letter === 'all' ? 'All' : letter}<span>${count}</span></button>`
+  ).join('');
+  const initialFilter = `<div class="collection-browse"><span class="collection-browse-label">Browse by letter</span><nav class="collection-initials" aria-label="Browse by first letter">${letters}</nav></div>`;
+  const visible = initial === 'all' ? matching : matching.filter(c => collectionBrowseLetter(c) === initial);
   visible.sort((a, b) => {
     const pa = save.characters[a.id], pb = save.characters[b.id];
     const order = { 'prestige-desc': pb.prestige - pa.prestige, 'prestige-asc': pa.prestige - pb.prestige, bloodweb: pb.bloodwebLevel - pa.bloodwebLevel, perks: characterStats(save, b.id).owned - characterStats(save, a.id).owned, recent: (pb.updatedAt || '').localeCompare(pa.updatedAt || '') }[filters.sort];
@@ -376,7 +396,7 @@ function collection(role) {
     ...(filters.prestige !== 'all' ? [`<button type="button" data-action="collection-clear-filter" data-filter-key="prestige" data-active-filter="prestige">${filters.prestige === '3' ? 'Prestige 3+' : `Prestige ${filters.prestige}`} ×</button>`] : []),
     ...(filters.favorite ? ['<button type="button" data-action="collection-clear-filter" data-filter-key="favorite" data-active-filter="favorite">Favorites ×</button>'] : []),
   ].join('');
-  const resetDisabled = filters.status === 'all' && filters.prestige === 'all' && !filters.favorite;
+  const resetDisabled = filters.status === 'all' && filters.prestige === 'all' && !filters.favorite && initial === 'all';
   const ownershipOptions = [['all', 'Any ownership'], ['owned', 'Owned'], ['locked', 'Locked']];
   const pageControls = visible.length ? `<nav class="collection-pagination" aria-label="Character pages"><button type="button" id="collection-page-prev" data-action="collection-page" data-delta="-1"${page.page === 0 ? ' disabled' : ''}>Previous Page</button><span id="collection-page-status" role="status" aria-live="polite">Page ${page.page + 1} of ${page.pageCount} · ${page.start}–${page.end} of ${page.total}</span><button type="button" id="collection-page-next" data-action="collection-page" data-delta="1"${page.page === page.pageCount - 1 ? ' disabled' : ''}>Next Page</button></nav>` : '';
   const ownedCount = list.filter(c => save.characters[c.id].owned).length;
@@ -385,7 +405,7 @@ function collection(role) {
     : `<div class="heading-count">${ownedCount}<span>/ ${list.length} owned</span></div>`;
   const scopeNote = role === 'survivor'
     ? '<p class="collection-scope-note">Native perk states show account access, not recorded tiers on this Survivor. General perks can be available without an automatic tier.</p>' : '';
-  const view = pageHeading('CHARACTER COLLECTION', role === 'survivor' ? 'Survivors' : 'Killers', 'Track your collection and the next step through the Bloodweb.', headingCount) + `<section class="collection-controls"><div class="collection-toolbar"><div class="collection-search-group">${searchInput('Search characters…')}${filters.search ? '<button type="button" data-action="collection-clear-search">Clear search</button>' : ''}</div><details id="collection-filters"${collectionFiltersOpen ? ' open' : ''}><summary>Filters${activeFilters ? `<span class="collection-filter-count">${(filters.status !== 'all' ? 1 : 0) + (filters.prestige !== 'all' ? 1 : 0) + (filters.favorite ? 1 : 0)} active</span>` : ''}</summary><div class="collection-filter-options">${selectControl('ownership-filter', 'Ownership', ownershipOptions, filters.status)}${selectControl('prestige-filter', 'Prestige', [['all', 'Any prestige'], ['0', 'P0'], ['1', 'P1'], ['2', 'P2'], ['3', 'P3+']], filters.prestige)}<button type="button" data-action="favorites-filter" class="${filters.favorite ? 'selected' : ''}" aria-pressed="${filters.favorite}">★ Favorites</button><button type="button" data-action="collection-reset-filters"${resetDisabled ? ' disabled' : ''}>Reset filters</button></div></details>${selectControl('sort', 'Sort', [['name', 'Name'], ['prestige-desc', 'Prestige ↓'], ['prestige-asc', 'Prestige ↑'], ['bloodweb', 'Bloodweb ↓'], ['perks', 'Perks owned ↓'], ['recent', 'Recently updated']], filters.sort)}</div>${activeFilters ? `<div class="collection-active-filters" aria-label="Active filters">${activeFilters}</div>` : ''}${scopeNote}</section><div class="results-label" id="collection-results-heading" tabindex="-1">${visible.length} CHARACTERS<span>${page.total ? `${page.start}–${page.end} of ${page.total} matching` : 'No matching characters'}</span></div><div class="character-grid character-collection-grid ${role}-collection-grid">${cards}</div>${visible.length ? '' : empty('No characters match these search and filters.')} ${pageControls}`;
+  const view = pageHeading('CHARACTER COLLECTION', role === 'survivor' ? 'Survivors' : 'Killers', 'Track your collection and the next step through the Bloodweb.', headingCount) + `<section class="collection-controls"><div class="collection-toolbar"><div class="collection-search-group">${searchInput('Search characters…')}${filters.search ? '<button type="button" data-action="collection-clear-search">Clear search</button>' : ''}</div><details id="collection-filters"${collectionFiltersOpen ? ' open' : ''}><summary>Filters${activeFilters ? `<span class="collection-filter-count">${(filters.status !== 'all' ? 1 : 0) + (filters.prestige !== 'all' ? 1 : 0) + (filters.favorite ? 1 : 0)} active</span>` : ''}</summary><div class="collection-filter-options">${selectControl('ownership-filter', 'Ownership', ownershipOptions, filters.status)}${selectControl('prestige-filter', 'Prestige', [['all', 'Any prestige'], ['0', 'P0'], ['1', 'P1'], ['2', 'P2'], ['3', 'P3+']], filters.prestige)}<button type="button" data-action="favorites-filter" class="${filters.favorite ? 'selected' : ''}" aria-pressed="${filters.favorite}">★ Favorites</button><button type="button" data-action="collection-reset-filters"${resetDisabled ? ' disabled' : ''}>Reset filters</button></div></details>${selectControl('sort', 'Sort', [['name', 'Name'], ['prestige-desc', 'Prestige ↓'], ['prestige-asc', 'Prestige ↑'], ['bloodweb', 'Bloodweb ↓'], ['perks', 'Perks owned ↓'], ['recent', 'Recently updated']], filters.sort)}</div>${activeFilters ? `<div class="collection-active-filters" aria-label="Active filters">${activeFilters}</div>` : ''}${initialFilter}${scopeNote}</section><div class="results-label" id="collection-results-heading" tabindex="-1">${visible.length} CHARACTERS<span>${page.total ? `${page.start}–${page.end} of ${page.total} matching` : 'No matching characters'}</span></div><div class="character-grid character-collection-grid ${role}-collection-grid">${cards}</div>${visible.length ? '' : empty('No characters match these search and filters.')} ${pageControls}`;
   return `<div class="${role}-roster-layout">${view}</div>`;
 }
 
@@ -888,7 +908,7 @@ function stockView(id) {
   const renderCard=entity=>{
     const art=inventoryIconPath(entity.id,assetManifest), error=stockSession.errors[entity.id];
     return '<article data-stock-card="'+entity.id+'" data-stock-rarity="'+esc(entity.rarity)+'" class="stock-card '+((stockSession.baseline[entity.id]||0)>0?'':'zero-stock')+'">'
-      +'<div class="stock-card-media">'+(art?'<img src="'+esc(art)+'" alt="" loading="lazy" data-inventory-icon>':'<span aria-hidden="true" class="stock-art-fallback">◇</span>')+'</div>'
+      +'<div class="stock-card-media" data-rarity="'+esc(entity.rarity)+'">'+(art?'<img src="'+esc(art)+'" alt="" loading="lazy" data-inventory-icon>':'<span aria-hidden="true" class="stock-art-fallback">◇</span>')+'</div>'
       +'<h5 class="stock-card-title">'+esc(entity.name)+'</h5><div class="stock-card-meta">'+esc(entity.rarity)+' · '+(entity.map==='items'?'Item':'Add-on')+'</div>'
       +(entity.map==='items'?'<button type="button" id="stock-select-item-'+esc(entity.id)+'" class="stock-item-select" data-action="stock-item-select" data-id="'+esc(entity.id)+'" aria-label="Select '+esc(entity.name)+' for Add-ons" aria-pressed="'+(entity.id===selectedItemId)+'">'+(entity.id===selectedItemId?'Selected Item':'Select Item')+'</button>':'')
       +'<label for="quantity-'+entity.id+'">Quantity of '+esc(entity.name)+'</label><div class="stock-quantity-control">'
@@ -934,7 +954,7 @@ function stockView(id) {
     +'<div class="stock-families">'+familyMarkup+'</div>'+(visibleGroups.every(group=>!group.items.length&&!group.addons.length)?'<p class="empty">No matches in '+esc(visibleGroups[0].family.displayName)+'.</p>':'')
     +(unresolved.length?'<section class="unresolved-stock" data-unresolved-stock><h2 id="inventory-unresolved">Imported records not in current catalog</h2><p class="muted">Preserved exactly and read-only until the runtime catalog can resolve them.</p><ul>'+unresolved.map(([unknown,quantity])=>'<li><code>'+esc(unknown)+'</code><span>Quantity '+quantity+'</span><small>Read-only</small></li>').join('')+'</ul></section>':'')+'</section>';
 }
-const killerRarityOrder = ['Ultra Rare','Very Rare','Rare','Uncommon','Common'];
+const killerRarityOrder = ['Visceral','Very Rare','Rare','Uncommon','Common'];
 function renderAddonRarityOrderControl() {
   return '<label class="addon-rarity-order-control"><span>Rarity order</span><select id="addon-rarity-order">'
     +'<option value="highest-to-lowest"'+(addonRarityDirection==='highest-to-lowest'?' selected':'')+'>Highest → Lowest</option>'
@@ -942,7 +962,7 @@ function renderAddonRarityOrderControl() {
     +'</select></label>';
 }
 function killerRarityLabel(characterId, rarity) {
-  return characterId === 'the-terrifier' && rarity === 'Ultra Rare' ? 'Visceral' : rarity;
+  return inventoryRarityLabel(rarity);
 }
 function terrifierRarityArtwork(addon) {
   return addon.characterId === 'the-terrifier' ? ' data-terrifier-rarity="'+esc(inventoryRaritySlug(addon.rarity))+'"' : '';
@@ -981,7 +1001,7 @@ function killerAddonCard(addon) {
   const art=inventoryIconPath(addon.id,assetManifest), quantity=killerSession.baseline[addon.id]||0, error=killerSession.errors[addon.id];
   const artwork=art?'<img src="'+esc(artworkUrl(art))+'" alt="" loading="lazy" data-killer-addon-art'+terrifierRarityArtwork(addon)+'>':'<span aria-hidden="true" class="stock-art-fallback">◇</span>';
   return '<article class="stock-card killer-addon-card '+(quantity?'':'zero-stock')+'" data-killer-addon-card data-character-id="'+esc(addon.characterId)+'" data-addon-id="'+esc(addon.id)+'" data-rarity="'+esc(addon.rarity)+'">'
-    +'<div class="stock-card-media">'+artwork+'</div><h5 class="stock-card-title">'+esc(addon.name)+'</h5><div class="stock-card-meta">'+esc(killerRarityLabel(addon.characterId,addon.rarity))+' · Add-on</div>'
+    +'<div class="stock-card-media" data-rarity="'+esc(addon.rarity)+'">'+artwork+'</div><h5 class="stock-card-title">'+esc(addon.name)+'</h5><div class="stock-card-meta">'+esc(killerRarityLabel(addon.characterId,addon.rarity))+' · Add-on</div>'
     +'<label for="killer-quantity-'+esc(addon.id)+'">Quantity of '+esc(addon.name)+'</label><div class="stock-quantity-control">'
     +'<button type="button" id="killer-stock-decrement-'+esc(addon.id)+'" data-action="killer-stock-step" data-killer-stock-step data-id="'+esc(addon.id)+'" data-delta="-1" aria-label="Decrease quantity of '+esc(addon.name)+'">−</button>'
     +'<input id="killer-quantity-'+esc(addon.id)+'" data-inventory-quantity="'+esc(addon.id)+'" data-killer-quantity="'+esc(addon.id)+'" inputmode="numeric" type="text" value="'+esc(killerSession.raw[addon.id])+'" aria-invalid="'+Boolean(error)+'" aria-describedby="killer-stock-error-'+esc(addon.id)+'">'
@@ -1481,7 +1501,7 @@ function killerAddonDetail(addonId) {
   if(!addon||addon.role!=='killer')return dialogHeader('ADD-ON DETAILS','Unavailable Add-on')+'<p class="muted">This Killer Add-on is not in the current verified catalog.</p>';
   const art=inventoryIconPath(addonId,assetManifest);
   const artwork=art?'<img src="'+esc(artworkUrl(art))+'" alt=""'+terrifierRarityArtwork(addon)+'>':'<span class="stock-art-fallback" aria-hidden="true">◇</span>';
-  return dialogHeader('KILLER ADD-ON',addon.name)+'<div class="stock-detail-body killer-detail-body"><div class="stock-detail-hero"><div class="stock-detail-media">'+artwork+'</div><div class="stock-detail-meta"><span class="inventory-rarity-badge inventory-rarity-'+esc(inventoryRaritySlug(addon.rarity))+'"'+terrifierRarityArtwork(addon)+'>'+esc(killerRarityLabel(addon.characterId,addon.rarity))+'</span></div></div><section><h3>Effect</h3><p data-killer-addon-effect>'+esc(addon.effect)+'</p></section></div>';
+  return dialogHeader('KILLER ADD-ON',addon.name)+'<div class="stock-detail-body killer-detail-body"><div class="stock-detail-hero"><div class="stock-detail-media" data-rarity="'+esc(addon.rarity)+'">'+artwork+'</div><div class="stock-detail-meta"><span class="inventory-rarity-badge inventory-rarity-'+esc(inventoryRaritySlug(addon.rarity))+'"'+terrifierRarityArtwork(addon)+'>'+esc(killerRarityLabel(addon.characterId,addon.rarity))+'</span></div></div><section><h3>Effect</h3><p data-killer-addon-effect>'+esc(addon.effect)+'</p></section></div>';
 }
 function openKillerPowerDetail(characterId,opener) {
   killerBlurPending=null;
@@ -1503,7 +1523,7 @@ function inventoryDetail(id) {
   const family=inventoryFamily(entity), art=inventoryIconPath(entity.id,assetManifest);
   const compatible=entity.map==='addons' ? entity.compatibleItemIds.map(itemId=>inventoryEntityById[itemId]?.name).filter(Boolean) : [];
   return dialogHeader(entity.map==='addons'?'ADD-ON DETAILS':'ITEM DETAILS',entity.name)
-    +'<div class="stock-detail-body"><div class="stock-detail-hero"><div class="stock-detail-media">'+(art?'<img src="'+esc(art)+'" alt="" data-inventory-detail-icon>':'<span class="stock-art-fallback" aria-hidden="true">◇</span>')+'</div>'
+    +'<div class="stock-detail-body"><div class="stock-detail-hero"><div class="stock-detail-media" data-rarity="'+esc(entity.rarity)+'">'+(art?'<img src="'+esc(art)+'" alt="" data-inventory-detail-icon>':'<span class="stock-art-fallback" aria-hidden="true">◇</span>')+'</div>'
     +'<div class="stock-detail-meta">'+inventoryRarityBadge(entity)+'<span>'+esc(family.displayName)+'</span></div></div>'
     +'<section><h3>Effect</h3><p>'+esc(entity.effect)+'</p></section>'
     +(compatible.length?'<section><h3>Compatible Items</h3><ul>'+compatible.map(name=>'<li>'+esc(name)+'</li>').join('')+'</ul></section>':'')
@@ -2337,7 +2357,13 @@ async function handleClick(event) {
     return;
   }
   if (action === 'collection-clear-search') { filters.search = ''; render(); $('#search')?.focus({ preventScroll: true }); return; }
-  if (action === 'collection-reset-filters') { filters.status = 'all'; filters.prestige = 'all'; filters.favorite = false; render(); $('#collection-filters summary')?.focus({ preventScroll: true }); return; }
+  if (action === 'collection-reset-filters') {
+    const role = route() === 'survivors' ? 'survivor' : 'killer';
+    collectionState.update(role, { initial: 'all' });
+    filters.status = 'all'; filters.prestige = 'all'; filters.favorite = false;
+    render(); $('#collection-filters summary')?.focus({ preventScroll: true });
+    return;
+  }
   if (action === 'collection-clear-filter') {
     if (button.dataset.filterKey === 'status') filters.status = 'all';
     if (button.dataset.filterKey === 'prestige') filters.prestige = 'all';
@@ -2350,6 +2376,17 @@ async function handleClick(event) {
     filters.favorite = !filters.favorite;
     render();
     $('[data-action="favorites-filter"]')?.focus({ preventScroll: true });
+    return;
+  }
+  if (action === 'collection-initial') {
+    const role = route() === 'survivors' ? 'survivor' : 'killer';
+    const initial = button.dataset.initial;
+    const scrollLeft = button.closest('.collection-initials').scrollLeft;
+    collectionState.update(role, { initial });
+    collectionFiltersOpen = $('#collection-filters')?.open ?? false;
+    render();
+    $('.collection-initials').scrollLeft = scrollLeft;
+    $(`[data-action="collection-initial"][data-initial="${initial}"]`)?.focus({ preventScroll: true });
     return;
   }
   if (action === 'collection-page') {
@@ -2744,8 +2781,23 @@ $('#character-export-menu').addEventListener('keydown', event => {
 window.addEventListener('resize', () => closeCharacterExport());
 document.addEventListener('error', event => {
   const image = event.target;
+  const retryPortraitOnce = node => {
+    if (node.dataset.portraitRetry === '1') return false;
+    node.dataset.portraitRetry = '1';
+    const retryUrl = new URL(node.src, location.href);
+    retryUrl.searchParams.set('portrait-retry', '1');
+    node.src = retryUrl.href;
+    return true;
+  };
   if (image instanceof HTMLImageElement && image.hasAttribute('data-collection-hero-art')
     && image.closest('.character-collection-card')) {
+    const fallbackPath = image.dataset.fallbackSrc;
+    if (fallbackPath && image.src !== new URL(fallbackPath, location.href).href) {
+      image.removeAttribute('data-fallback-src');
+      image.src = fallbackPath;
+      return;
+    }
+    if (retryPortraitOnce(image)) return;
     const fallback = document.createElement('span');
     fallback.className = 'collection-art-fallback';
     fallback.setAttribute('aria-hidden', 'true');
@@ -2757,6 +2809,7 @@ document.addEventListener('error', event => {
     image.replaceWith(fallback);return;
   }
   if (image instanceof HTMLImageElement && (image.hasAttribute('data-perk-icon') || image.hasAttribute('data-character-portrait'))) {
+    if (image.hasAttribute('data-character-portrait') && retryPortraitOnce(image)) return;
     image.parentElement.classList.remove('has-art');
     image.remove();
   }

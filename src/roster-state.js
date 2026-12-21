@@ -1,9 +1,9 @@
 export const ROSTER_PAGE_SIZE = 6;
 
 const roles = ['survivor', 'killer'];
-const resultKeys = ['search', 'status', 'prestige', 'favorite', 'sort'];
+const resultKeys = ['search', 'status', 'prestige', 'favorite', 'sort', 'initial'];
 const emptyRosterState = () => ({
-  search: '', status: 'all', prestige: 'all', favorite: false, sort: 'name', page: 0,
+  search: '', status: 'all', prestige: 'all', favorite: false, sort: 'name', initial: 'all', page: 0,
   originCharacterId: null, scrollY: 0,
 });
 

@@ -71105,7 +71105,7 @@
           "killerName": "The Slasher",
           "name": "Dirty Money",
           "side": "killer",
-          "rarity": "Ultra Rare",
+          "rarity": "Visceral",
           "rarityColor": "#FF0955",
           "sourceRarity": "Visceral",
           "effect": "A repaired Generator grants 2 Tokens. Vaulting a Window or breaking a Pallet or Breakable Wall consumes 1 Token and grants a regular Spike if you have none.",
@@ -71173,7 +71173,7 @@
           "killerName": "The Slasher",
           "name": "Iridescent Boat Motor",
           "side": "killer",
-          "rarity": "Ultra Rare",
+          "rarity": "Visceral",
           "rarityColor": "#FF0955",
           "sourceRarity": "Visceral",
           "effect": "Windows you pass through in Omnipresent Evil are marked for 13 seconds. A Jump Scare blocks all marked Windows for 13 seconds.",
@@ -72672,7 +72672,7 @@
             "batchAuditVerdict": "PASS WITH CORRECTIONS"
           },
           "artwork": {
-            "path": "images/Powers and Add-ons/Judgment/With Background/Electric Torch.png",
+            "path": "images/Powers and Add-ons/Judgment/electric-torch.webp",
             "filename": "Electric Torch.png",
             "folder": "Judgment",
             "backgroundFolder": "With Background",
@@ -73045,7 +73045,7 @@
             "batchAuditVerdict": "PASS WITH CORRECTIONS"
           },
           "artwork": {
-            "path": "images/Powers and Add-ons/Judgment/With Background/Crown of the Destroyer.png",
+            "path": "images/Powers and Add-ons/Judgment/crown-of-the-destroyer.webp",
             "filename": "Crown of the Destroyer.png",
             "folder": "Judgment",
             "backgroundFolder": "With Background",
@@ -73207,7 +73207,7 @@
           "killerName": "The Judgment",
           "name": "Mirror of the Creators",
           "side": "killer",
-          "rarity": "Ultra Rare",
+          "rarity": "Visceral",
           "rarityColor": "#FF0955",
           "sourceRarity": "Visceral",
           "effect": "Cast Divine Light reflects off the first 2 tall obstructions it would otherwise pass through, pausing 0.4 seconds before each reflection.",
@@ -73296,7 +73296,7 @@
           "killerName": "The Judgment",
           "name": "Obsidian Feather",
           "side": "killer",
-          "rarity": "Ultra Rare",
+          "rarity": "Visceral",
           "rarityColor": "#FF0955",
           "sourceRarity": "Visceral",
           "effect": "You can no longer manually cast or cancel controlled Divine Light; it casts automatically when it would time out. You move 100% faster while controlling Divine Light, maximum control time is reduced by 25%, and you recover 10% slower and move 30% slower while casting. Equipping it negates Holy Winged Icon.",
@@ -73356,7 +73356,7 @@
             "batchAuditVerdict": "PASS WITH CORRECTIONS"
           },
           "artwork": {
-            "path": "images/Powers and Add-ons/Judgment/With Background/Obsidian Feather.png",
+            "path": "images/Powers and Add-ons/Judgment/obsidian-feather.webp",
             "filename": "Obsidian Feather.png",
             "folder": "Judgment",
             "backgroundFolder": "With Background",

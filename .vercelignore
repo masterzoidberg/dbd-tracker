@@ -26,6 +26,12 @@
 /data/dbd-tracker-*.json
 
 # Keep the runtime character portraits; exclude other source artwork folders
-/images/updated-images/*
-!/images/updated-images/Character Portraits/
+/images/updated-images/**
+!/images/updated-images/Character Portraits
+!/images/updated-images/Character Portraits/Survivors
+!/images/updated-images/Character Portraits/Survivors/Lore
+!/images/updated-images/Character Portraits/Survivors/Lore/**
+!/images/updated-images/Character Portraits/Killers
+!/images/updated-images/Character Portraits/Killers/Lore
+!/images/updated-images/Character Portraits/Killers/Lore/**
 /images/missing-perks/

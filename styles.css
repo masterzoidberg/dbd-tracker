@@ -2485,6 +2485,44 @@ footer span {
 @media(max-width:600px){.killer-addon-toolbar{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch}.killer-addon-search{width:100%}.killer-addon-in-stock{min-height:44px}.killer-addon-rarity select{width:100%}.killer-addon-card .stock-card-media{min-height:76px}.killer-addon-card .stock-card-media img{width:68px}#detail[open]:has(.killer-power-reference){width:100vw;max-width:none;height:100dvh;max-height:100dvh;margin:0;border-radius:0;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden}#detail:has(.killer-power-reference) #detail-content{display:flex;flex:1;height:100%;min-width:0;flex-direction:column;min-height:0;overflow:hidden}#detail:has(.killer-power-reference) .dialog-heading{min-width:0}#detail:has(.killer-power-reference) .dialog-heading>div{flex:1 1 auto;min-width:0}#detail:has(.killer-power-reference) .dialog-heading h2.perk-detail-title{min-width:0;flex-wrap:wrap;overflow-wrap:anywhere}#detail:has(.killer-power-reference) .dialog-heading h2.perk-detail-title img{width:64px;height:64px;flex:0 0 64px;object-fit:contain}.killer-power-reference{width:100%;min-width:0;height:100%;max-height:none}.killer-detail-body{gap:12px}}
 @media(max-width:600px){.overview-killer-power{grid-template-columns:minmax(0,1fr);align-items:start}}
 
+.collection-browse {
+  margin-top:10px
+}
+.collection-browse-label {
+  display:block;
+  margin-bottom:5px;
+  color:var(--muted);
+  font-size:9px;
+  letter-spacing:.8px;
+  text-transform:uppercase
+}
+.collection-initials {
+  display:flex;
+  gap:5px;
+  overflow-x:auto;
+  overscroll-behavior-x:contain;
+  padding-bottom:3px
+}
+.collection-initials button {
+  display:inline-flex;
+  flex:0 0 auto;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  min-width:34px;
+  padding:7px 8px;
+  font-size:10px;
+  color:#c2bcb7
+}
+.collection-initials button span {
+  color:var(--muted);
+  font-size:9px
+}
+.collection-initials button[aria-pressed="true"] {
+  background:#392320;
+  border-color:#76433d;
+  color:#f2d7d0
+}
 .collection-toolbar{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
 .collection-search-group{display:flex;align-items:flex-end;gap:8px;flex:1 1 300px;min-width:0}
 .collection-search-group .search{flex:1;max-width:560px;min-width:180px}
@@ -2522,12 +2560,6 @@ footer span {
 [data-terrifier-rarity="rare"] { --terrifier-rarity-color:#377fc0; }
 [data-terrifier-rarity="very-rare"] { --terrifier-rarity-color:#8756a8; }
 [data-terrifier-rarity="ultra-rare"] { --terrifier-rarity-color:#c04e82; }
-img[data-terrifier-rarity] {
-  background:repeating-linear-gradient(153deg,transparent 0 14px,#0002 15px 16px),
-    radial-gradient(at top,var(--terrifier-rarity-color),color-mix(in srgb,var(--terrifier-rarity-color) 40%,#0b0a0b));
-  border-radius:4px;
-  box-shadow:inset 0 0 0 1px #ffffff20;
-}
 .inventory-rarity-badge[data-terrifier-rarity] { --inventory-rarity-accent:var(--terrifier-rarity-color); }
 .killer-power-component-art { float:left; object-fit:contain; margin:0 12px 5px 0; }
 .killer-power-entry:has(.killer-power-component-art) { display:flow-root; }
@@ -3321,3 +3353,26 @@ img[data-terrifier-rarity] {
 .ledger-recovery-row button{flex:none;min-height:36px;font-size:11px}
 .ledger-account-footer{padding:14px 26px;border-top:1px solid var(--border);color:var(--muted);font-size:11px;line-height:1.5}
 @media(max-width:520px){.ledger-account-header{padding:20px}.ledger-account-body{padding:20px;gap:16px}.ledger-account-footer{padding:13px 20px}.ledger-account-versions{grid-template-columns:1fr}.ledger-recovery-row{align-items:flex-start;flex-direction:column}.ledger-account-actions{flex-wrap:wrap}}
+
+/* Textured rarity plates sit behind transparent inventory artwork. */
+:root { --inventory-rarity-uncommon:#68b86f; --inventory-rarity-rare:#6c9fe0; --inventory-rarity-visceral:#ff0955; }
+.inventory-rarity-badge.inventory-rarity-visceral { --inventory-rarity-accent:var(--inventory-rarity-visceral); }
+.stock-card-media[data-rarity],
+.stock-detail-media[data-rarity] { position:relative; isolation:isolate; overflow:hidden; }
+.stock-card-media[data-rarity]::before,
+.stock-detail-media[data-rarity]::before { content:""; position:absolute; left:50%; top:50%; width:var(--inventory-art-plate-size,144px); aspect-ratio:1; transform:translate(-50%,-50%); z-index:0; background-image:var(--inventory-art-background); background-position:center; background-repeat:no-repeat; background-size:100% 100%; filter:var(--inventory-art-filter); pointer-events:none; }
+.stock-detail-media[data-rarity] { --inventory-art-plate-size:112px; }
+.killer-addon-card .stock-card-media[data-rarity] { --inventory-art-plate-size:104px; }
+.stock-card-media[data-rarity] img,
+.stock-detail-media[data-rarity] img,
+.stock-card-media[data-rarity] .stock-art-fallback,
+.stock-detail-media[data-rarity] .stock-art-fallback { position:relative; z-index:1; }
+.stock-card-media[data-rarity="Common"], .stock-detail-media[data-rarity="Common"] { --inventory-art-background:url("images/inventory-rarity-texture-01.png"); --inventory-art-filter:hue-rotate(-98deg) saturate(.72) brightness(.78); }
+.stock-card-media[data-rarity="Uncommon"], .stock-detail-media[data-rarity="Uncommon"] { --inventory-art-background:url("images/inventory-rarity-texture-01.png"); --inventory-art-filter:hue-rotate(0deg) saturate(.85) brightness(.92); }
+.stock-card-media[data-rarity="Rare"], .stock-detail-media[data-rarity="Rare"] { --inventory-art-background:url("images/inventory-rarity-texture-01.png"); --inventory-art-filter:hue-rotate(90deg) saturate(.85) brightness(.92); }
+.stock-card-media[data-rarity="Very Rare"], .stock-detail-media[data-rarity="Very Rare"] { --inventory-art-background:url("images/inventory-rarity-texture-03.png"); --inventory-art-filter:hue-rotate(-11deg) saturate(.82) brightness(.92); }
+.stock-card-media[data-rarity="Event"], .stock-detail-media[data-rarity="Event"] { --inventory-art-background:url("images/inventory-rarity-texture-01.png"); --inventory-art-filter:hue-rotate(-86deg) saturate(.95) brightness(1.08); }
+.stock-card-media[data-rarity="Ultra Rare"], .stock-detail-media[data-rarity="Ultra Rare"],
+.stock-card-media[data-rarity="Visceral"], .stock-detail-media[data-rarity="Visceral"] { --inventory-art-background:url("images/inventory-rarity-texture-03.png"); --inventory-art-filter:hue-rotate(57deg) saturate(1.1) brightness(.88); }
+@media(max-width:600px) { .killer-addon-card .stock-card-media[data-rarity] { --inventory-art-plate-size:76px; } }
+@media(max-width:500px) { .stock-detail-media[data-rarity] { --inventory-art-plate-size:76px; } }

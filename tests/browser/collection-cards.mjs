@@ -48,6 +48,41 @@ async function openCollectionFilters(page) {
   if (!await panel.evaluate(node => node.open)) await panel.locator('summary').click();
 }
 
+export async function collectionLetterRegression(page, origin) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(origin + '/#survivors');
+  await page.reload();
+  await page.locator('#collection-page-next').click();
+  const letters = page.getByRole('navigation', { name: 'Browse by first letter' });
+  await letters.waitFor({ timeout: 2000 });
+  const letter = value => letters.locator(`[data-initial="${value}"]`);
+  const ids = () => page.locator('.character-collection-card').evaluateAll(cards => cards.map(card => card.dataset.characterId));
+
+  await letter('M').click();
+  assert.equal(await letter('M').getAttribute('aria-pressed'), 'true');
+  assert.equal(await letter('M').evaluate(button => button === document.activeElement), true);
+  assert.match(await page.locator('#collection-page-status').textContent(), /Page 1 of/);
+  assert.ok((await ids()).includes('meg-thomas'));
+  await page.locator('#search').fill('Meg Thomas');
+  assert.deepEqual(await ids(), ['meg-thomas']);
+  await page.locator('#search').fill('');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+
+  await page.evaluate(() => { location.hash = 'killers'; });
+  await page.locator('.killer-collection-grid').waitFor();
+  assert.equal(await letter('all').getAttribute('aria-pressed'), 'true');
+  await letter('T').click();
+  assert.ok((await ids()).includes('the-trapper'), 'The Trapper is filed under T');
+  assert.ok(!(await ids()).includes('the-wraith'), 'The Wraith is filed under W');
+  await openCollectionFilters(page);
+  await page.locator('[data-action="collection-reset-filters"]').click();
+  assert.equal(await letter('all').getAttribute('aria-pressed'), 'true');
+
+  await page.evaluate(() => { location.hash = 'survivors'; });
+  await page.locator('.survivor-collection-grid').waitFor();
+  assert.equal(await letter('M').getAttribute('aria-pressed'), 'true', 'Each roster remembers its letter');
+}
+
 async function sixResultToolbarRegression(page, origin, fixture) {
   for (const role of ['survivor', 'killer']) {
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -644,6 +679,7 @@ export async function collectionCardsRegression(page, origin, manifest) {
     }
   }
   await sixResultToolbarRegression(page, origin, fixture);
+  await collectionLetterRegression(page, origin);
   await rosterReturnContextRegression(page, origin, fixture);
 
   const killerVisualFixture = structuredClone(fixture);
