@@ -1,4 +1,5 @@
 import { parseCharacterWorkspaceRoute } from './character-workspace.js';
+import { PERK_RARITY_OPTIONS } from './perk-filters.js';
 import { characterById, perkName, perkSearchText } from '../data/catalog.js';
 import {
   rolePerks,
@@ -74,10 +75,12 @@ export function characterInventoryCandidatePool(save, characterId, { allRole = f
 
 export function filterCharacterInventoryCandidates(save, characterId, candidates, state = {}) {
   const category = CHARACTER_INVENTORY_CATEGORIES.includes(state.category) ? state.category : 'all';
+  const rarities = PERK_RARITY_OPTIONS.map(([tier]) => tier).filter(tier => state.rarities?.includes(tier));
   const search = typeof state.search === 'string' ? state.search.toLowerCase().replace(/[’']/g, '') : '';
   return candidates
     .filter(row => category === 'all' || (category === 'unlocked' ? row.effectiveTier > 0 : row.primaryCategory === category))
     .filter(row => !state.onlyUnrecorded || row.effectiveTier === 0)
+    .filter(row => !rarities.length || rarities.includes(String(row.effectiveTier)))
     .filter(row => !search || perkSearchText(row.perk).toLowerCase().includes(search))
     .sort((a, b) => {
       const left = state.sort === 'source' ? a.perk.sourceCharacterName || 'General'
@@ -113,6 +116,7 @@ export function createCharacterInventorySession(route) {
     search: '',
     category: 'all',
     onlyUnrecorded: false,
+    rarities: [],
     sort: 'name',
     quickPerkId: null,
     failedSelection: null,

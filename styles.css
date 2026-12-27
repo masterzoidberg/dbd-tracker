@@ -2042,6 +2042,16 @@ footer span {
   cursor:pointer;
 }
 .character-inventory-only-unrecorded input { margin:0; }
+.character-inventory-rarities {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px 16px;
+  margin:12px 0;
+  padding:0;
+  border:0;
+}
+.character-inventory-rarities legend { margin-bottom:6px; }
+.character-inventory-rarities label { display:flex; align-items:center; gap:6px; cursor:pointer; }
 .character-inventory-results-label {
   padding-top:14px;
   color:var(--muted);

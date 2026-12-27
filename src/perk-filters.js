@@ -12,6 +12,8 @@ const groups = {
   'source-owned': 'source', 'source-locked': 'source',
 };
 
+export const PERK_RARITY_OPTIONS = [['1', 'Uncommon (I)'], ['2', 'Rare (II)'], ['3', 'Very Rare (III)']];
+
 export function matchesPerkFilters(save, perk, characterId, selected = [], search = '') {
   const tier = characterId ? inventoryTier(save, characterId, perk.id) : 0;
   const global = globalTier(save, perk), source = save.characters[perk.sourceCharacterId];
@@ -61,11 +63,11 @@ export function perkFilterDefinitions(context) {
   const group = (id, label, options) => ({ id, label, options: options.map(([id, label]) => ({ id, label })) });
   const groups = [
     group('globalAvailability', 'Global Availability', [['available', 'Available'], ['locked', 'Locked']]),
-    ...(character ? [group('effectiveTier', 'Effective Tier', [['0', 'None'], ['1', 'I'], ['2', 'II'], ['3', 'III']])] : []),
+    ...(character ? [group('effectiveTier', 'Effective Tier', [['0', 'None'], ...PERK_RARITY_OPTIONS])] : []),
     group('origin', 'Perk Origin', [...(character ? [['native', 'Native to this character']] : []), ['general', 'General'], ['historical', 'Legacy General']]),
     group('unlockRecord', 'Account Unlock Record', [['shrine', 'Shrine'], ['legacy', 'Legacy account']]),
     group('source', 'Source Character', [['owned', 'Owned'], ['locked', 'Locked']]),
-    ...(!character ? [group('globalTier', 'Global Automatic Tier', [['1', 'I'], ['2', 'II'], ['3', 'III']])] : []),
+    ...(!character ? [group('globalTier', 'Global Automatic Tier', PERK_RARITY_OPTIONS)] : []),
   ];
   return { quickViews, groups };
 }

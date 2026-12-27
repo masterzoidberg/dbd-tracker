@@ -1,4 +1,5 @@
 import { inventoryEntities, survivorInventorySource } from '../data/inventory-catalog.js';
+import { PERK_RARITY_OPTIONS } from './perk-filters.js';
 
 const roles = ['survivor', 'killer'];
 const perkCategories = ['all', 'personal', 'general', 'unlocked', 'retained'];
@@ -11,7 +12,7 @@ function initialContext(role) {
   return {
     section: 'overview',
     mode: null,
-    perks: { search: '', category: 'all', onlyUnrecorded: false, allRole: false, sort: 'name', density: 'medium' },
+    perks: { search: '', category: 'all', onlyUnrecorded: false, rarities: [], allRole: false, sort: 'name', density: 'medium' },
     survivorInventory: role === 'survivor'
       ? { familyId: survivorFamilies[0].id, selectedItemId: '', search: '', map: '', rarity: '', inStock: false, rarityDirection: 'highest-to-lowest' }
       : null,
@@ -30,6 +31,7 @@ function setPerkContext(context, patch) {
   if (typeof patch.search === 'string') context.perks.search = patch.search;
   if (perkCategories.includes(patch.category)) context.perks.category = patch.category;
   if (typeof patch.onlyUnrecorded === 'boolean') context.perks.onlyUnrecorded = patch.onlyUnrecorded;
+  if (Array.isArray(patch.rarities)) context.perks.rarities = PERK_RARITY_OPTIONS.map(([tier]) => tier).filter(tier => patch.rarities.includes(tier));
   if (typeof patch.allRole === 'boolean') context.perks.allRole = patch.allRole;
   if (perkSorts.includes(patch.sort)) context.perks.sort = patch.sort;
   if (densities.includes(patch.density)) context.perks.density = patch.density;

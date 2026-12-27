@@ -25,6 +25,18 @@ const perk = id => perkById[id];
 const ids = rows => rows.map(row => row.perk.id);
 const entry = (save, characterId, id) => characterInventoryCandidateInfo(save, characterId, perk(id));
 
+test('rarity filters match one or several effective tiers', () => {
+  const save = freshSave();
+  const characterId = 'ash-williams';
+  save.characters[characterId].perks.kindred = 2;
+  save.characters[characterId].perks.resilience = 3;
+  const rows = characterInventoryCandidatePool(save, characterId);
+  const tiers = rarities => new Set(filterCharacterInventoryCandidates(save, characterId, rows, { rarities }).map(row => row.effectiveTier));
+  assert.deepEqual(tiers(['2']), new Set([2]));
+  assert.deepEqual(tiers(['1', '2']), new Set([1, 2]));
+  assert.deepEqual(tiers([]), new Set([0, 1, 2, 3]));
+});
+
 test('candidate pool uses the relevant union once and applies Personal, General, Unlocked precedence', () => {
   const save = freshSave();
   save.perkOverrides['overcharge'] = { shrineTier: 1 };

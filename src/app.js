@@ -23,7 +23,7 @@ import { killerAddonCount, survivorInventoryCounts } from './survivor-collection
 import assetManifest from '../data/asset-manifest.json' with { type: 'json' };
 import { perkIconPath, characterPortraitPath, collectionPortraitPath } from './assets.js';
 
-import { getFilterContext, perkFilterDefinitions, matchesPerkFilterState, selectQuickView, toggleAdvancedOption, clearAdvancedFilters, activeAdvancedGroupCount, perkFacetCounts, createFilterRouteMemory } from './perk-filters.js';
+import { PERK_RARITY_OPTIONS, getFilterContext, perkFilterDefinitions, matchesPerkFilterState, selectQuickView, toggleAdvancedOption, clearAdvancedFilters, activeAdvancedGroupCount, perkFacetCounts, createFilterRouteMemory } from './perk-filters.js';
 import { CHARACTER_INVENTORY_CATEGORIES, CHARACTER_CARD_SIZES, DEFAULT_CHARACTER_CARD_SIZE, normalizeCharacterCardSize, characterInventoryCandidatePool, filterCharacterInventoryCandidates, characterNormalInventory, setCharacterPersonalTier, createCharacterInventorySession, syncCharacterInventorySession, parseCharacterInventoryRoute } from './character-inventory.js';
 
 const $ = selector => document.querySelector(selector);
@@ -527,6 +527,7 @@ function captureWorkspaceContext(path) {
       onlyUnrecorded: characterInventorySession.onlyUnrecorded,
       allRole: characterInventorySession.allRole,
       sort: characterInventorySession.sort,
+      rarities: characterInventorySession.rarities,
       density: characterCardSize,
     },
     ...(role === 'survivor' ? {
@@ -555,6 +556,7 @@ function restoreWorkspaceContext(descriptor) {
     onlyUnrecorded: context.perks.onlyUnrecorded,
     allRole: context.perks.allRole,
     sort: context.perks.sort,
+    rarities: context.perks.rarities,
   };
   if (role === 'survivor') {
     const inventory = context.survivorInventory;
@@ -604,7 +606,7 @@ function characterInventoryToolbar(candidates, visible) {
   const failedPerk = failed && perkById[failed.perkId];
   const failedTier = failed && (failed.type === 'historical' ? failed.tier === 0 ? 'Not Owned' : `Tier ${roman[failed.tier]}` : failed.tier === null ? 'Not recorded' : `Tier ${roman[failed.tier]}`);
   const failure = failed ? `<div class="error character-inventory-failed-selection" data-character-inventory-failed-selection role="alert"><p><strong>Not saved:</strong> ${esc(failedPerk ? perkName(save, failedPerk) : 'Perk')} · ${esc(failedTier)}. ${failed.conflicted ? 'Stored data changed; retry is unavailable.' : 'Retry this selection or discard it before continuing.'}</p><div><button type="button" data-action="character-inventory-retry" ${failed.conflicted ? 'disabled' : ''}>Retry failed selection</button><button type="button" data-action="character-inventory-discard-failed">Discard failed selection</button></div></div>` : '';
-  return `<section class="panel character-inventory-controls" data-character-inventory-toolbar="perks"><div class="character-inventory-control-top"><label class="search character-inventory-search"><span aria-hidden="true">⌕</span><input id="character-inventory-search" type="search" placeholder="Search perks…" aria-label="Search perks" value="${esc(characterInventorySession.search)}"></label>${selectControl('character-inventory-sort', 'Sort', [['name', 'Perk name'], ['source', 'Source character'], ['tier', 'Effective tier ↓']], characterInventorySession.sort)}${characterInventoryCardSizeControl()}</div><button data-action="character-inventory-all-role" aria-pressed="${Boolean(characterInventorySession.allRole)}">Show all same-role perks / special acquisitions</button><div class="character-inventory-scopes" role="group" aria-label="Perk categories">${CHARACTER_INVENTORY_CATEGORIES.map(category => `<button data-action="character-inventory-category" data-category="${category}" aria-pressed="${characterInventorySession.category === category}" class="${characterInventorySession.category === category ? 'selected' : ''}">${category === 'all' ? 'All' : characterInventoryCategoryLabels[category]}</button>`).join('')}<label class="character-inventory-only-unrecorded"><input id="character-inventory-only-unrecorded" type="checkbox" ${characterInventorySession.onlyUnrecorded ? 'checked' : ''}>No effective tier</label></div><div class="character-inventory-results-label"><strong>${visible.length}</strong> shown · ${candidates.length} candidates · ${candidates.filter(row => row.effectiveTier === 0).length} with no effective tier</div>${failure}<p class="muted">Select a perk to view its recorded, automatic, and effective tiers. Changes save immediately; Details opens the full reference.</p></section>`;
+  return `<section class="panel character-inventory-controls" data-character-inventory-toolbar="perks"><div class="character-inventory-control-top"><label class="search character-inventory-search"><span aria-hidden="true">⌕</span><input id="character-inventory-search" type="search" placeholder="Search perks…" aria-label="Search perks" value="${esc(characterInventorySession.search)}"></label>${selectControl('character-inventory-sort', 'Sort', [['name', 'Perk name'], ['source', 'Source character'], ['tier', 'Effective tier ↓']], characterInventorySession.sort)}${characterInventoryCardSizeControl()}</div><button data-action="character-inventory-all-role" aria-pressed="${Boolean(characterInventorySession.allRole)}">Show all same-role perks / special acquisitions</button><div class="character-inventory-scopes" role="group" aria-label="Perk categories">${CHARACTER_INVENTORY_CATEGORIES.map(category => `<button data-action="character-inventory-category" data-category="${category}" aria-pressed="${characterInventorySession.category === category}" class="${characterInventorySession.category === category ? 'selected' : ''}">${category === 'all' ? 'All' : characterInventoryCategoryLabels[category]}</button>`).join('')}<label class="character-inventory-only-unrecorded"><input id="character-inventory-only-unrecorded" type="checkbox" ${characterInventorySession.onlyUnrecorded ? 'checked' : ''}>No effective tier</label></div><fieldset class="character-inventory-rarities"><legend>Perk rarity</legend>${PERK_RARITY_OPTIONS.map(([tier, label]) => `<label><input id="character-inventory-rarity-${tier}" type="checkbox" data-perk-rarity="${tier}" ${characterInventorySession.rarities.includes(tier) ? 'checked' : ''}>${label}</label>`).join('')}</fieldset><div class="character-inventory-results-label"><strong>${visible.length}</strong> shown · ${candidates.length} candidates · ${candidates.filter(row => row.effectiveTier === 0).length} with no effective tier</div>${failure}<p class="muted">Select a perk to view its recorded, automatic, and effective tiers. Changes save immediately; Details opens the full reference.</p></section>`;
 }
 
 function characterInventory(id) {
@@ -2528,7 +2530,19 @@ document.addEventListener('change', async event => {
       $('#character-inventory-correction-tier')?.focus({ preventScroll: true });
       return;
     }
-    if (target.id === 'character-inventory-only-unrecorded') { characterInventorySession = { ...characterInventorySession, onlyUnrecorded: target.checked }; render(); return; }
+    if (target.dataset.perkRarity) {
+      const tier = target.dataset.perkRarity;
+      const rarities = characterInventorySession.rarities.filter(value => value !== tier);
+      if (target.checked) rarities.push(tier);
+      characterInventorySession = { ...characterInventorySession, rarities, onlyUnrecorded: false };
+      render();
+      return;
+    }
+    if (target.id === 'character-inventory-only-unrecorded') {
+      characterInventorySession = { ...characterInventorySession, onlyUnrecorded: target.checked, rarities: [] };
+      render();
+      return;
+    }
     if (target.id === 'character-inventory-sort' && ['name', 'source', 'tier'].includes(target.value)) {
       characterInventorySession = { ...characterInventorySession, sort: target.value };
       render(); $('#character-inventory-sort')?.focus({ preventScroll: true }); return;
