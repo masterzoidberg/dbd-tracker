@@ -63,7 +63,7 @@ export function perkFilterDefinitions(context) {
   const group = (id, label, options) => ({ id, label, options: options.map(([id, label]) => ({ id, label })) });
   const groups = [
     group('globalAvailability', 'Global Availability', [['available', 'Available'], ['locked', 'Locked']]),
-    ...(character ? [group('effectiveTier', 'Effective Tier', [['0', 'None'], ...PERK_RARITY_OPTIONS])] : []),
+    ...(character ? [group('effectiveTier', 'Effective Tier', [['0', 'Missing'], ...PERK_RARITY_OPTIONS])] : []),
     group('origin', 'Perk Origin', [...(character ? [['native', 'Native to this character']] : []), ['general', 'General'], ['historical', 'Legacy General']]),
     group('unlockRecord', 'Account Unlock Record', [['shrine', 'Shrine'], ['legacy', 'Legacy account']]),
     group('source', 'Source Character', [['owned', 'Owned'], ['locked', 'Locked']]),

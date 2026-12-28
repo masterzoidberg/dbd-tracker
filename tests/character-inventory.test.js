@@ -31,10 +31,11 @@ test('rarity filters match one or several effective tiers', () => {
   save.characters[characterId].perks.kindred = 2;
   save.characters[characterId].perks.resilience = 3;
   const rows = characterInventoryCandidatePool(save, characterId);
-  const tiers = rarities => new Set(filterCharacterInventoryCandidates(save, characterId, rows, { rarities }).map(row => row.effectiveTier));
+  const tiers = (rarities, onlyUnrecorded = false) => new Set(filterCharacterInventoryCandidates(save, characterId, rows, { rarities, onlyUnrecorded }).map(row => row.effectiveTier));
   assert.deepEqual(tiers(['2']), new Set([2]));
   assert.deepEqual(tiers(['1', '2']), new Set([1, 2]));
   assert.deepEqual(tiers([]), new Set([0, 1, 2, 3]));
+  assert.deepEqual(tiers(['2'], true), new Set([0, 2]));
 });
 
 test('candidate pool uses the relevant union once and applies Personal, General, Unlocked precedence', () => {

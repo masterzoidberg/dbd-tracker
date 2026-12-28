@@ -76,10 +76,10 @@ export function characterInventoryCandidatePool(save, characterId, { allRole = f
 export function filterCharacterInventoryCandidates(save, characterId, candidates, state = {}) {
   const category = CHARACTER_INVENTORY_CATEGORIES.includes(state.category) ? state.category : 'all';
   const rarities = PERK_RARITY_OPTIONS.map(([tier]) => tier).filter(tier => state.rarities?.includes(tier));
+  if (state.onlyUnrecorded) rarities.push('0');
   const search = typeof state.search === 'string' ? state.search.toLowerCase().replace(/[’']/g, '') : '';
   return candidates
     .filter(row => category === 'all' || (category === 'unlocked' ? row.effectiveTier > 0 : row.primaryCategory === category))
-    .filter(row => !state.onlyUnrecorded || row.effectiveTier === 0)
     .filter(row => !rarities.length || rarities.includes(String(row.effectiveTier)))
     .filter(row => !search || perkSearchText(row.perk).toLowerCase().includes(search))
     .sort((a, b) => {
